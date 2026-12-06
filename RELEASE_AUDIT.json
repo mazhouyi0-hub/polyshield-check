@@ -1,0 +1,79 @@
+{
+  "package": "polyshield-check",
+  "version": "1.0.0",
+  "license": "MIT",
+  "generated_utc": "2026-12-06T15:32:59.132033+00:00",
+  "python_stdlib_only": true,
+  "stdlib_imports": [
+    "__future__",
+    "argparse",
+    "collections",
+    "concurrent",
+    "datetime",
+    "json",
+    "math",
+    "os",
+    "pathlib",
+    "re",
+    "sys",
+    "time",
+    "typing",
+    "urllib",
+    "uuid"
+  ],
+  "third_party_imports": [],
+  "file_count": 5,
+  "files": [
+    {
+      "path": ".gitignore",
+      "bytes": 124,
+      "sha256": "065f9aad9756db7fa005514bad0a42a4bceec449207a7986e42f8f5d091add2f"
+    },
+    {
+      "path": "LICENSE",
+      "bytes": 1080,
+      "sha256": "7f486be7442949b30ec7ddf732be73a7e53a47b4be998a3637a88105a20c7f8b"
+    },
+    {
+      "path": "polyshield_check.py",
+      "bytes": 62933,
+      "sha256": "3e88883be9772fe0bd6e96d15eac1b94954df010351e09970f93b92b01942795"
+    },
+    {
+      "path": "README.md",
+      "bytes": 11190,
+      "sha256": "c9f104b00774cd2fe0a6ef05d33c090192bef5886280048679bc1b0db9a8742f"
+    },
+    {
+      "path": "tests/test_polyshield_check.py",
+      "bytes": 25890,
+      "sha256": "efcaa5d2cd67541a7676749f80a4e2b1326d4f4ac2409b2c79eeba586de6c45b"
+    }
+  ],
+  "sensitive_substring_audit": {
+    "passed": true,
+    "zero_leaks": true,
+    "files_scanned": 5,
+    "patterns_checked_count": 17,
+    "checked_categories": [
+      "windows_drive_paths",
+      "user_home_paths",
+      "personal_cn_identifiers",
+      "owner_wallet_prefix",
+      "local_key_filenames",
+      "secret_token_names",
+      "private_telegram_invites",
+      "local_proxy_endpoints"
+    ],
+    "hits": []
+  },
+  "verification": {
+    "pytest_command": "pytest -v tests/test_polyshield_check.py",
+    "pytest_passed": 16,
+    "pytest_failed": 0,
+    "live_smoke_tests": [
+      "python polyshield_check.py --check-slug h100-average-rental-price-in-march-2027 --bankroll 500 --limit 5 (exit 0)",
+      "python polyshield_check.py --bankroll 500 --limit 10 (exit 0)"
+    ]
+  }
+}
