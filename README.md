@@ -3,6 +3,8 @@
 > **100% Local · Zero Wallet Connect · Zero Private API Keys · Zero `pip install` (Python 3.10+ Stdlib Only) · MIT Open Source**
 >
 > **完全本地运行 · 不连钱包 · 不调私有 API · 零第三方依赖（仅用 Python 3.10+ 标准库）· 永久免费 MIT 开源**
+>
+> **Listed in [awesome-polymarket (General Analytics)](https://github.com/arnaudknobloch/awesome-polymarket#general-analytics)**
 
 A lightweight, auditable, single-file CLI that runs strictly **read-only public GET requests** against Polymarket's public CLOB (`/rewards/markets/multi`, `/book`, `/prices-history`) and Gamma (`/markets`, `/events`) endpoints to expose the three silent profit killers in Polymarket Liquidity Mining (LP):
 
@@ -165,6 +167,13 @@ pytest -v tests/test_polyshield_check.py
 - Never reads wallet addresses, private keys, browser extensions, `.env` files, or API secrets.
 - Never signs transactions or submits orders.
 - Single-file Python 3.10+ stdlib source (`polyshield_check.py`) — easy to inspect line-by-line before running.
+
+## Custom Engineering & Integration / 定制开发与风控接入
+Need a custom Polymarket LP risk monitor, Silent Assassin parameter-drift pipeline, UMA resolution-rule auditor, non-custodial execution guardrail, or MCP integration for your desk or trading bot?
+
+- **Email**: `mazhouyi0@gmail.com`
+- **X**: [@mzhuy71431](https://x.com/mzhuy71431)
+- **Scope**: Strictly non-custodial analytics, monitoring, and tooling (zero wallet custody / zero private-key handling).
 
 ## Disclaimer / 免责声明
 Informational market-microstructure analytics only. Not financial advice. Polymarket LP parameters and live orderbook depth change continuously.
