@@ -1,55 +1,105 @@
-# PolyShield Check — Free Local Polymarket LP Risk, Silent Assassin & `$1/Day` Forfeiture Checker (Zero Wallet Connect · Zero Private Keys · Zero Dependencies)
+# PolyShield Check
 
-> **100% Local · Zero Wallet Connect · Zero Private API Keys · Zero `pip install` (Python 3.10+ Stdlib Only) · MIT Open Source**
->
-> **完全本地运行 · 不连钱包 · 不调私有 API · 零第三方依赖（仅用 Python 3.10+ 标准库）· 永久免费 MIT 开源**
->
-> **Listed in [awesome-polymarket (General Analytics)](https://github.com/arnaudknobloch/awesome-polymarket#general-analytics)**
+Compare two snapshots of Polymarket liquidity rewards. See which markets raised the minimum order size for rewards, even when the daily pool stayed the same.
 
-A lightweight, auditable, single-file CLI that runs strictly **read-only public GET requests** against Polymarket's public CLOB (`/rewards/markets/multi`, `/book`, `/prices-history`) and Gamma (`/markets`, `/events`) endpoints to expose the three silent profit killers in Polymarket Liquidity Mining (LP):
+**Synthetic demo: 20 → 50 shares.** The pool stays at `$100/day`. A 30-share quote met the old size requirement but misses the new one. The CLI flags `MIN_SIZE_HIKE`.
 
-1. **The Midnight UTC `<$1.00/Day` Forfeiture Cliff (`FORFEITED_LT_1USD`)**: Polymarket does **not** pay daily LP rewards below `$1.00` — accrued rewards of `$0.29/day` or `$0.85/day` silently reset to **`$0.00` at 00:00 UTC**.
-2. **The `rewardsMinSize -> scoring=false` Silent Assassin Trap (`FAIL_MIN_SIZE` / `MIN_SIZE_HIKE`)**: Pools can silently hike `rewardsMinSize` (e.g. `20 -> 50` or `50 -> 100` or `1000` shares). Existing smaller resting bids remain live on the book taking adverse-selection risk while silently dropping to **`scoring=false` (`$0.00` payout)**.
-3. **Adverse-Selection Volatility (`[ANTI-007] 72h_range <= 3.0c`)**: Headline APR looks huge on pools swinging `10c–26c` over 72 hours, where a single news candle wipes out weeks of LP yield.
+![15-second simulated CLI demo: MIN_SIZE_HIKE as the minimum increases from 20 to 50 shares while the pool stays at $100/day.](assets/polyshield-min-size-hike.gif)
 
----
+**Community listings:** [Awesome Polymarket · General Analytics](https://github.com/arnaudknobloch/awesome-polymarket#general-analytics) · [Awesome Prediction Market Tools 2026 · Analytics](https://github.com/Marcussy34/awesome-prediction-market-tools-2026#analytics)
 
-## Live Hosted Tools & Alerts / 在线工具与自动预警
+These are directory entries, not official endorsements, certifications or usage statistics.
 
-| Tool / Service | What You Get | Link |
-|---|---|---|
-| **Live Web Terminal (Free)** | Zero-key browser bankroll calculator, full Silent Assassin leaderboard & UMA wording trap board | https://polyshield-radar.mazhouyi0.workers.dev |
-| **Free Daily Telegram Channel** | Daily Polymarket LP risk digest & `$1/day` cliff updates | https://t.me/PolyShieldRadar |
-| **15-Min Auto Pro Alerts Bot** | Automated 15-minute `minSize` hike, `>=30%` reward cut & `-100%` halt alerts | https://t.me/PolyShieldRadarAlertBot?start=pro |
+## Try it / 快速上手
 
----
+[One Python file](polyshield_check.py) · Python 3.10+ · Standard library only · No wallet, API key or order submission · [MIT](LICENSE)
 
-## Quickstart / 快速上手
+<details>
+<summary><strong>Replay the 20 → 50 demo offline</strong> (no network or waiting)</summary>
 
-**Requirements:** Python `3.10+` only. Zero `pip install` needed.
+Save this as `demo.py` next to `polyshield_check.py` and run `python demo.py`. It feeds the CLI two simulated HTTP responses and removes the temporary baseline on exit.
+
+```python
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from polyshield_check import main
+
+def snapshot(min_size):
+    def get(url, attempts, timeout):
+        pool = {
+            "condition_id": "demo", "market_slug": "demo-pool",
+            "rewards_min_size": min_size, "rewards_max_spread": 3,
+            "rewards_config": [{"rate_per_day": 100}],
+        }
+        return json.dumps({"data": [pool], "next_cursor": "LTE="}).encode(), {}
+    return get
+
+with TemporaryDirectory() as folder:
+    path = str(Path(folder) / "base.json")
+    if main(["--save-baseline", path], http_get=snapshot(20)) != 0:
+        raise SystemExit(1)
+    raise SystemExit(main(["--diff-baseline", path], http_get=snapshot(50)))
+```
+
+Look for `MIN_SIZE_HIKE`, `20->50` and `demo-pool` on the same line.
+
+</details>
+
+**Compare public data.** Run the first command now and the second later from the same folder. Both need internet access. Each run checks once, then exits.
 
 ```bash
-# 1. Scan live top Polymarket LP reward pools for your bankroll (default: $500, --limit 60)
-python polyshield_check.py --bankroll 250 --limit 60
-
-# Machine-readable JSON output for scripts or spreadsheets
-python polyshield_check.py --bankroll 500 --limit 20 --json
-
-# 2. Instant deep audit of any single Polymarket market or event slug (or pasted URL)
-python polyshield_check.py --check-slug h100-average-rental-price-in-march-2027 --bankroll 500
-
-# 3. Local Silent Assassin detector (save a baseline, then diff anytime)
 python polyshield_check.py --save-baseline baseline-prev.json
+
+# Later: fetch a fresh snapshot, compare it and save it for the next run.
 python polyshield_check.py --diff-baseline baseline-prev.json --save-baseline baseline-curr.json
 ```
 
-> **Network / Proxy note:** `polyshield_check.py` automatically honors standard `HTTP_PROXY` / `HTTPS_PROXY` environment variables, or you can pass `--proxy <url>` explicitly.
+The second command compares a saved file with a fresh API response. It does not compare two files you already have. For the next run, use `baseline-curr.json` as the input. Choose a different output filename if you want to keep the earlier snapshot.
 
----
+**Tried it?** [Tell us in a GitHub issue](https://github.com/mazhouyi0-hub/polyshield-check/issues) whether the demo worked and which change you would want an alert for first. No wallet addresses, account details or private logs needed.
 
-## Real Live Output (`2026-12-06` UTC) / 真实实测输出
+## What changed? / 参数变化
 
-### 1. Live Bankroll Scan (`python polyshield_check.py --bankroll 500 --limit 10`)
+| Diff flag | Meaning |
+|---|---|
+| `MIN_SIZE_HIKE` | The market raised `rewardsMinSize`. This is a market setting, not a check of an individual order. |
+| `POOL_CUT_30PCT` | The daily reward pool dropped by at least 30% but is still positive. |
+| `POOL_HALTED` | The pool fell to zero or the market appears unlisted. Check the market before assuming rewards stopped. |
+| `MAX_SPREAD_TIGHTENED` | The maximum qualifying spread narrowed by at least 0.05¢. |
+
+Add `--json` to inspect `silent_assassins` (the changes), `summary.compared` and `discovery.errors`. A partial scan can miss changes. A comparison with no flags does not prove that every market stayed the same.
+
+## Single-market estimates / 单市场估算
+
+```bash
+# Evaluate up to 60 pools, each with the same hypothetical budget.
+python polyshield_check.py --bankroll 250 --limit 60
+
+# Export a scan as JSON.
+python polyshield_check.py --bankroll 500 --limit 20 --json
+
+# Inspect a market or event by slug or URL. Historical example:
+python polyshield_check.py --check-slug h100-average-rental-price-in-march-2027 --bankroll 500
+```
+
+> **A `$0.00` in `PAYOUT` is not an account statement.** The CLI models each market separately. [Polymarket's daily minimum](https://help.polymarket.com/en/articles/13364466-liquidity-rewards) applies to your total eligible rewards for the UTC day. A day below `$1` earns no payout and does not carry over. One market estimated at `$0.29/day` cannot tell you whether your account met the threshold.
+
+| CLI field or flag | How to read it |
+|---|---|
+| `EST/D` | A hypothetical daily reward from one order book snapshot, before eligibility checks. |
+| `FAIL_MIN_SIZE` | The modeled quote falls below the larger of the order minimum and the reward minimum. |
+| `FORFEITED_LT_1USD` / `FORFEITED` | The model applies the `$1` threshold to this market in isolation. It cannot see other markets' actual earnings. |
+| `PAYOUT` / `Effective` | The model's result after checks. The CLI cannot verify an account's orders, reward score or settlement. |
+| `MINBK$1` | Estimated budget to meet the size and `$1/day` checks under the same assumptions, not a guaranteed minimum. |
+| `WARN_VOLATILE` | The 72-hour price range exceeds 3¢ or the data is insufficient. This filter is local to the CLI. |
+
+<details>
+<summary>Historical CLI output · 2026-12-06 UTC · v1.0.0</summary>
+
+These are the repository's archived examples, not a fresh market scan or a payout record. The original terminal labels are preserved.
+
+### Scan: `python polyshield_check.py --bankroll 500 --limit 10`
 
 ```text
 PolyShield Check v1.0.0 — Live Polymarket LP Scan
@@ -70,11 +120,9 @@ FORFEITED       $750.00    200    404     $0.29     $0.00   3.9c  $1,707.26  wil
 FAIL_MIN_SIZE $1,200.00   1000    408 $1,200.00     $0.00  11.0c  $1,225.00  epl-new-sun-2026-12-06-btts
 ```
 
-Notice how a `$500` LP gets **two completely different `$0.00` traps** even inside the top 10 pools:
-- `will-the-fed-increase-interest-rate...`: Meets `rewardsMinSize=200` (`404` shares quoted), **but book competition pushes estimated daily yield to `$0.29/day` -> forfeited to `$0.00` at 00:00 UTC** (needs `$1,707.26` bankroll to cross `$1.00/day`).
-- `epl-new-sun-2026-12-06-btts`: `$1,200/day` pool, **but `rewardsMinSize=1000` > `408` quoted shares -> `scoring=false` (`$0.00` payout)** (needs `$1,225.00` bankroll).
+The two zeroes have different causes. The first quote passes the size check (404 vs. 200), but the model estimates only `$0.29/day` from that market. The second quote fails the size check (408 vs. 1,000). Neither row establishes the account's daily payout.
 
-### 2. Single-Market / Event Deep Audit (`--check-slug h100-average-rental-price-in-march-2027 --bankroll 500 --limit 5`)
+### Single event: `--check-slug h100-average-rental-price-in-march-2027 --bankroll 500 --limit 5`
 
 ```text
 PolyShield Check v1.0.0 — Single-Market Deep Audit
@@ -93,90 +141,55 @@ Daily Reward    : Est=$1.10/day vs $1.00 cliff -> Effective=$1.10/day | Min Bank
 Stability [A007]: 72h range=1.5c (limit <=3.0c -> PASS) | 7d range=3.0c
 ```
 
----
+</details>
 
-## How the Math Works / 核心微观结构数学
+<details>
+<summary>How the snapshot model works / 估算方法</summary>
 
-### 1. Polymarket Quadratic LP Score (`S(v, s)`)
-Every resting order inside the reward spread band `v = rewardsMaxSpread / 100` earns a quadratic spread multiplier:
+The CLI uses the midpoint of the best YES bid and ask. For a distance `s` from the midpoint and a reward spread limit `v`, it applies this weight inside the band (zero outside):
 
 $$S(v, s) = \left(\frac{v - s}{v}\right)^2, \quad 0 \le s < v$$
 
-where `s = |mid - order_price|`. Polymarket aggregates both sides of the book (`Q_one`, `Q_two`) and applies the two-sided minimum rule:
+It combines the two sides of the book as follows:
 
 $$Q_{\min} = \begin{cases} \max(\min(Q_1, Q_2),\; Q_1 / 3,\; Q_2 / 3), & 0.10 \le \text{mid} \le 0.90 \\ \min(Q_1, Q_2), & \text{otherwise} \end{cases}$$
 
-Your estimated daily reward share is:
+The CLI estimates a market's daily reward from the hypothetical quote and the visible book:
 
 $$\text{EstDailyUSD} = \text{PoolPerDay} \times \frac{Q_{\text{ours}}}{Q_{\text{ours}} + Q_{\text{book}}}$$
 
-### 2. Why `$0.99/day` Pays `$0.00` (00:00 UTC Forfeiture Cliff)
-- If `quote_shares < max(rewardsMinSize, min_order_size)` -> **`scoring=false`**, effective payout is **`$0.00`**.
-- If `scoring=true` **and** `EstDailyUSD < $1.00` -> Polymarket forfeits payouts below `$1.00` at midnight UTC (`00:00 UTC`), so effective payout is **`$0.00`**.
-- `polyshield_check.py` solves directly for **`MINBK$1`**: the exact minimum USD bankroll needed to clear **both** `rewardsMinSize` and `$1.00/day` on the live book.
+This calculation holds the snapshot constant and pools the visible competition. [Polymarket's scoring rules](https://docs.polymarket.com/programs/liquidity-rewards) use an adjusted midpoint and repeated samples across market makers over a UTC day. The public book alone cannot reproduce that settlement.
 
-### 3. Local Silent Assassin Detection (`--diff-baseline`)
-Between any two saved snapshots (`--save-baseline` -> `--diff-baseline`), the tool flags:
-- `MIN_SIZE_HIKE`: `rewardsMinSize` increased (smaller resting bids silently drop to `scoring=false`).
-- `POOL_HALTED`: Daily reward pool dropped to `$0.00` (`-100%`), verified via `/rewards/markets/<condition_id>?sponsored=true`.
-- `POOL_CUT_30PCT`: Daily reward pool cut by `>= 30%`.
-- `MAX_SPREAD_TIGHTENED`: `rewardsMaxSpread` narrowed by `>= 0.05c` (outer resting orders fall to zero score).
-
----
+</details>
 
 ## 中文简要说明
 
-### 为什么需要 PolyShield Check？
-很多 Polymarket LP 流动性做市玩家明明把双边限价单挂在盘口里，却在第二天发现到账奖励是 **`$0.00`**。常见原因不是“系统延迟”，而是三个可验证的微观结构陷阱：
+**模拟演示：奖池还是每天 100 美元，最低计分量却从 20 股涨到了 50 股。** 假设一笔挂单有 30 股，它原来满足数量要求，现在就不够了。`MIN_SIZE_HIKE` 提醒你市场参数变了，不代表工具查到了你的订单。
 
-1. **UTC 00:00 `<$1.00/天` 奖励清零悬崖 (`FORFEITED_LT_1USD`)**：Polymarket 每日单笔/汇总低于 `$1.00` 的 LP 奖励不予发放，次日 UTC 00:00 直接归零。小资金在拥挤大池里算出来 `$0.29/天`，实际到手是 `$0.00`。
-2. **`rewardsMinSize` 暗调陷阱 (`FAIL_MIN_SIZE` / `MIN_SIZE_HIKE`)**：池子把最小计分股数从 `20 -> 50` 或 `50 -> 100` 甚至 `1000` 股后，原有的小挂单依然留在盘口承担逆向选择（被新闻打穿）风险，但计分状态已静默变成 **`scoring=false`**（收益 `$0.00`）。
-3. **72 小时剧烈波动 (`[ANTI-007] 72h_range <= 3.0c`)**：表面日池很高、72 小时振幅却达到 `10c–26c` 的新闻/体育池，一次单边扫单就能吃掉数周做市收益。
+- **离线复现：** 展开上方的 “Replay the 20 → 50 demo offline”，把示例保存为同目录下的 `demo.py`，执行 `python demo.py`，无需联网。
+- **对比公开数据：** 先用 `--save-baseline` 存一份快照，过一段时间再用 `--diff-baseline` 对比最新数据。每次只检查一次，不会在后台持续推送。
+- **怎么看 `PAYOUT`：** 工具只估算单个市场。平台按账户在同一 UTC 日的符合条件的奖励总额判断是否达到 1 美元，不足 1 美元不发放，也不跨日累积。某个市场显示 `$0.00`，不能据此判断账户当天没有到账。
 
-### 常用命令（完全本地、无需钱包、无需私钥、零依赖）
+## Security and tests / 安全与测试
 
-```bash
-# 扫描当前热门 LP 奖池（按 $250 本金检查是否触发 <$1/天清零、minSize 不达标、72h 波动超标）
-python polyshield_check.py --bankroll 250 --limit 60
+The CLI reads public data from the Polymarket CLOB and Gamma APIs using HTTP GET. It stores baselines on your machine when requested. It does not connect to a wallet, sign transactions or submit orders. Live requests honor `HTTP_PROXY` and `HTTPS_PROXY` or an explicit `--proxy` setting.
 
-# 深度体检单个 Polymarket 市场或事件 slug（支持直接粘贴 Polymarket 网址）
-python polyshield_check.py --check-slug h100-average-rental-price-in-march-2027 --bankroll 500
-
-# 本地“静默刺客”对比：先存基线，过几小时/隔天再 diff，抓出 minSize 上调、奖池削减 >=30% 和停发 -100%
-python polyshield_check.py --save-baseline baseline-prev.json
-python polyshield_check.py --diff-baseline baseline-prev.json --save-baseline baseline-curr.json
-```
-
-### 在线工具与自动监控
-- **免费网页计算器 & 静默刺客榜单**：https://polyshield-radar.mazhouyi0.workers.dev
-- **免费 Telegram 每日频道**：https://t.me/PolyShieldRadar
-- **15 分钟全自动 Pro 预警机器人**：https://t.me/PolyShieldRadarAlertBot?start=pro
-
----
-
-## Running Offline Unit Tests / 运行离线单元测试
-
-The test suite uses 100% mocked HTTP (zero network requests):
+The optional [test suite](tests/test_polyshield_check.py) uses mocked HTTP and requires `pytest`. The CLI itself does not.
 
 ```bash
-pytest -v tests/test_polyshield_check.py
+python -m pytest -v tests/test_polyshield_check.py
 ```
 
-## Security & Privacy Model / 安全与隐私边界
-- Strictly public **HTTP GET** requests to `clob.polymarket.com` and `gamma-api.polymarket.com`.
-- Never reads wallet addresses, private keys, browser extensions, `.env` files, or API secrets.
-- Never signs transactions or submits orders.
-- Single-file Python 3.10+ stdlib source (`polyshield_check.py`) — easy to inspect line-by-line before running.
+## Links and integrations / 相关链接与定制接入
 
-## Custom Engineering & Integration / 定制开发与风控接入
-Need a custom Polymarket LP risk monitor, Silent Assassin parameter-drift pipeline, UMA resolution-rule auditor, non-custodial execution guardrail, or MCP integration for your desk or trading bot?
+For custom read-only monitoring or alert integrations, contact `mazhouyi0@gmail.com` or [@mzhuy71431](https://x.com/mzhuy71431). If you would pay for a hosted alert, which change would it need to catch, and how quickly?
 
-- **Email**: `mazhouyi0@gmail.com`
-- **X**: [@mzhuy71431](https://x.com/mzhuy71431)
-- **Scope**: Strictly non-custodial analytics, monitoring, and tooling (zero wallet custody / zero private-key handling).
+Separate services linked in the CLI footer: [Web terminal](https://polyshield-radar.mazhouyi0.workers.dev) · [Telegram channel](https://t.me/PolyShieldRadar) · [Alerts bot](https://t.me/PolyShieldRadarAlertBot?start=pro). None is required to use the CLI.
 
 ## Disclaimer / 免责声明
-Informational market-microstructure analytics only. Not financial advice. Polymarket LP parameters and live orderbook depth change continuously.
+
+Independent, informational software. Not financial advice. Market settings and order books can change between checks.
 
 ## License
-MIT License — see [LICENSE](LICENSE).
+
+[MIT License](LICENSE)
